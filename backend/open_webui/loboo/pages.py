@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 from open_webui.loboo import config
 
 # 本站在小程序里叫什么。小程序的导航栏显示网页标题，小程序里各页的标题都固定成它（src/app.html
-# 同样如此）。成员从小程序首页的「Chat」和「我的电脑」里的云端电脑进来，看到的都是这个名字。
+# 同样如此）。成员从小程序首页的「云端电脑」和「我的电脑」里的云端电脑进来，看到的都是这个名字。
 MINIAPP_TITLE = '云端电脑'
 # 会话失效或进入失败时回到小程序的网页页，经萝卜的入口重新进入（与小程序首页的入口打开的一样）；
 # static/static/loader.js 里有同一个地址。

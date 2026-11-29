@@ -271,8 +271,8 @@ const COPIED: Record<CopiedKind, { toast: string; title: string; noun: string }>
 };
 
 const NOT_HERE = {
-	download: ['小程序里不能下载文件', '请在电脑上打开萝卜，在首页点「ChatGPT」进入后下载'],
-	file: ['小程序里打不开文件', '请在电脑上打开萝卜，在首页点「ChatGPT」进入后查看']
+	download: ['小程序里不能下载文件', '请在电脑浏览器里打开萝卜，在首页点「云端电脑」进入后下载'],
+	file: ['小程序里打不开文件', '请在电脑浏览器里打开萝卜，在首页点「云端电脑」进入后查看']
 } as const;
 
 const shortLink = (link: string) => {
