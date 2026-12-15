@@ -18,6 +18,7 @@
 	import { getFileContentById } from '$lib/apis/files';
 	import FilePreview from '$lib/components/chat/FileNav/FilePreview.svelte';
 	import FullScreenModal from '$lib/components/common/FullScreenModal.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
 	import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
@@ -25,13 +26,17 @@
 		LOAD_PREVIEW_LABEL,
 		PREVIEW_ASLEEP_TEXT,
 		blockDownloadInMiniProgram,
-		getCloudState
+		getCloudState,
+		isMiniProgram,
+		miniProgramImageUrl
 	} from '$lib/loboo';
 
 	export let item: any;
 	export let chatId = '';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
+	// loboo fork: mini-program cards render images directly so WeChat long-press save and page scrolling work.
+	const miniProgram = isMiniProgram();
 
 	let expanded = true;
 	let loading = false;
@@ -140,19 +145,20 @@
 
 	const t = (key: string, vars?: Record<string, unknown>) => $i18n?.t?.(key, vars) ?? key;
 
-	function resolveTerminal(): { url: string; key: string } | null {
+	// loboo fork: track whether the terminal is a same-origin system proxy (cookie-capable) or a direct URL.
+	function resolveTerminal(): { url: string; key: string; system: boolean } | null {
 		if (!selector || $selectedTerminalId !== selector) return null;
 
 		const systemTerminal = ($terminalServers ?? []).find((server: any) => server.id === selector);
 		if (systemTerminal?.url) {
-			return { url: systemTerminal.url, key: localStorage.token };
+			return { url: systemTerminal.url, key: localStorage.token, system: true };
 		}
 
 		const directTerminal = (($settings as any)?.terminalServers ?? []).find(
 			(server: any) => server.url === selector && server.enabled
 		);
 		if (directTerminal?.url) {
-			return { url: directTerminal.url, key: directTerminal.key ?? '' };
+			return { url: directTerminal.url, key: directTerminal.key ?? '', system: false };
 		}
 
 		return null;
@@ -203,8 +209,14 @@
 		error = '';
 		clearPreview();
 
+		// loboo fork: in the mini program the card's <img> loads a same-origin image itself, so WeChat's long-press save
+		// can fetch it again with the session cookie; loading stays on until that <img> fires load or error.
+		const directImageUrl =
+			miniProgram && isImage(path) ? miniProgramImageUrl({ fileId, terminal, path, chatId }) : null;
 		try {
-			if (isImage(path) || isVideo(path) || isAudio(path)) {
+			if (directImageUrl) {
+				fileImageUrl = directImageUrl;
+			} else if (isImage(path) || isVideo(path) || isAudio(path)) {
 				const result = await blobForPreview();
 				if (!result) throw new Error(t('Preview failed'));
 				const url = URL.createObjectURL(result.blob);
@@ -275,7 +287,7 @@
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('Preview failed');
 		} finally {
-			loading = false;
+			if (!directImageUrl) loading = false;
 		}
 	}
 
@@ -378,6 +390,33 @@
 			</div>
 		{:else if error}
 			<div class="px-4 py-3 text-xs text-red-500 dark:text-red-400">{error}</div>
+		{:else if miniProgram && fileImageUrl !== null}
+			<!-- loboo fork: a plain <img>, not FilePreview's zoom container (its touchstart calls preventDefault), so
+				WeChat's long-press menu shows and the chat scrolls under a finger on the card. -->
+			<div
+				class="{previewClass} relative flex max-h-[75vh] min-h-24 resize-y items-center justify-center overflow-hidden bg-gray-50 dark:bg-gray-950"
+			>
+				{#if loading}
+					<div class="absolute inset-0 flex items-center justify-center">
+						<Spinner className="size-3.5 text-gray-400 dark:text-gray-500" />
+					</div>
+				{/if}
+				{#key loadedKey}
+					<img
+						src={fileImageUrl}
+						alt={name}
+						class="max-h-full max-w-full object-contain p-3 {loading ? 'opacity-0' : ''}"
+						on:load={() => {
+							loading = false;
+						}}
+						on:error={() => {
+							loading = false;
+							fileImageUrl = null;
+							error = t('Preview failed');
+						}}
+					/>
+				{/key}
+			</div>
 		{:else}
 			<div
 				class="{previewClass} max-h-[75vh] min-h-24 resize-y overflow-hidden bg-gray-50 dark:bg-gray-950"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLink, copiesDisagree } from './loboo';
+import { classifyLink, copiesDisagree, miniProgramImageUrl } from './loboo';
 
 // The mini program's link rules (docs/loboo-cloud-plan-2026-10-25.md 3.6), as the click listener and the
 // window.open wrapper see them.
@@ -79,5 +79,56 @@ describe('copiesDisagree', () => {
 		expect(copiesDisagree('第一章\n• 把问题拆开 😀', '第一章把问题拆开')).toBe(false);
 		expect(copiesDisagree('café', 'cafe\u0301')).toBe(false);
 		expect(copiesDisagree('plain ASCII — “quoted”', 'something else')).toBe(false);
+	});
+});
+
+describe('miniProgramImageUrl', () => {
+	it('returns the same-origin content URL for Open WebUI files', () => {
+		expect(
+			miniProgramImageUrl({
+				fileId: 'file-123',
+				terminal: { url: '/api/v1/terminals/sys', system: true },
+				path: 'table.png',
+				chatId: 'chat-1'
+			})
+		).toBe('/api/v1/files/file-123/content');
+	});
+
+	it('builds the proxy view URL for system terminals with or without chatId', () => {
+		expect(
+			miniProgramImageUrl({
+				terminal: { url: '/api/v1/terminals/cloud/', system: true },
+				path: '/work/报表 1.png',
+				chatId: 'chat/1'
+			})
+		).toBe(
+			'/api/v1/terminals/cloud/chats/chat%2F1/files/view?path=%2Fwork%2F%E6%8A%A5%E8%A1%A8%201.png'
+		);
+
+		expect(
+			miniProgramImageUrl({
+				terminal: { url: '/api/v1/terminals/cloud', system: true },
+				path: 'table.png',
+				chatId: ''
+			})
+		).toBe('/api/v1/terminals/cloud/files/view?path=table.png');
+	});
+
+	it('returns null for direct terminals or missing target', () => {
+		expect(
+			miniProgramImageUrl({
+				terminal: { url: 'https://direct.example.com', system: false },
+				path: 'table.png',
+				chatId: 'chat-1'
+			})
+		).toBeNull();
+
+		expect(miniProgramImageUrl({ terminal: null, path: 'table.png' })).toBeNull();
+		expect(
+			miniProgramImageUrl({
+				terminal: { url: '/api/v1/terminals/cloud', system: true },
+				path: ''
+			})
+		).toBeNull();
 	});
 });

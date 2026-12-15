@@ -418,6 +418,27 @@ export const blockDownloadInMiniProgram = (): boolean => {
 	return true;
 };
 
+// Same-origin image URL for ToolOutputFile cards in the WeChat mini program: WeChat's long-press save
+// re-fetches the image URL and fails on blob: URLs (Android) or large data: URLs, while same-origin
+// endpoints authenticate via the session cookie. Direct terminals need a Bearer header and stay on blob:.
+export const miniProgramImageUrl = ({
+	fileId,
+	terminal,
+	path,
+	chatId
+}: {
+	fileId?: string;
+	terminal?: { url: string; system: boolean } | null;
+	path: string;
+	chatId?: string;
+}): string | null => {
+	if (fileId) return `${WEBUI_API_BASE_URL}/files/${fileId}/content`;
+	if (!terminal?.system || !terminal.url || !path) return null;
+	const base = terminal.url.replace(/\/$/, '');
+	const scope = chatId ? `/chats/${encodeURIComponent(chatId)}` : '';
+	return `${base}${scope}/files/view?path=${encodeURIComponent(path)}`;
+};
+
 // Pasting. A clipboard carries the same text twice, as HTML and as plain text, and the editor pastes the HTML. On an
 // iPhone the HTML copy can arrive as mojibake, its UTF-8 read as GBK (一 turns into 涓€): most likely the copying app
 // declared no charset and the phone fell back to its language's default. Mojibake shares none of the original's
